@@ -1,0 +1,1194 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RecordStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  CORRECTION_REQUIRED
+  VERIFIED
+  APPROVED
+  REJECTED
+  LOCKED
+}
+
+enum ActiveStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AccessScope {
+  LOCATION
+  ASSIGNED
+}
+
+enum ReviewStatus {
+  PENDING
+  IN_REVIEW
+  VERIFIED
+  APPROVED
+  REJECTED
+  CORRECTION_REQUIRED
+  FLAGGED
+  RESOLVED
+}
+
+model Location {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  name                    String
+  slug                    String
+  countryCode             String                   @map("country_code")
+  timezone                String
+  currencyCode            String                   @map("currency_code")
+  defaultLanguage         String                   @map("default_language")
+  dateFormat              String                   @map("date_format")
+  status                  ActiveStatus             @default(ACTIVE)
+  settings                Json?
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  locationSettings        LocationSetting[]
+  userLocationMemberships UserLocationMembership[]
+  states                  State[]
+  districts               District[]
+  blocks                  Block[]
+  villages                Village[]
+  zones                   Zone[]
+  growerGroups            GrowerGroup[]
+  userGeoAssignments      UserGeoAssignment[]
+  farmerAssignments       FarmerAssignment[]
+  farmers                 Farmer[]
+  households              Household[]
+  bankAccounts            BankAccount[]
+  farms                   Farm[]
+  farmOwnerships          FarmOwnership[]
+  plots                   Plot[]
+  crops                   Crop[]
+  seedVarieties           SeedVariety[]
+  cropSeasons             CropSeason[]
+  plotSeasons             PlotSeason[]
+  plotSeasonSeeds         PlotSeasonSeed[]
+  irrigationRecords       IrrigationRecord[]
+  agriculturalInputs      AgriculturalInput[]
+  inputApplications       InputApplication[]
+  cropEstimates           CropEstimate[]
+  productionRecords       ProductionRecord[]
+  fieldVisits             FieldVisit[]
+  trainingSessions        TrainingSession[]
+  trainingAttendances     TrainingAttendance[]
+  certificationRecords    CertificationRecord[]
+  environmentalRecords    EnvironmentalRecord[]
+  socialRecords           SocialRecord[]
+  economicRecords         EconomicRecord[]
+  complianceRecords       ComplianceRecord[]
+  attachments             Attachment[]
+  submissionReviews       SubmissionReview[]
+  recordStatusHistories   RecordStatusHistory[]
+  auditLogs               AuditLog[]
+  syncRecords             SyncRecord[]
+
+  @@unique([slug])
+  @@map("locations")
+}
+
+model LocationSetting {
+  id         String    @id @default(uuid()) @db.Uuid
+  locationId String    @map("location_id") @db.Uuid
+  location   Location  @relation(fields: [locationId], references: [id])
+  key        String
+  value      Json
+  lockedAt   DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([locationId, key])
+  @@index([locationId])
+  @@map("location_settings")
+}
+
+model Role {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  key                     String
+  name                    String
+  accessLevel             String                   @map("access_level")
+  description             String?                  @db.Text
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  scope                   AccessScope              @default(LOCATION)
+  rolePermissions         RolePermission[]
+  userLocationMemberships UserLocationMembership[]
+
+  @@unique([key])
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(uuid()) @db.Uuid
+  key             String
+  description     String
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  rolePermissions RolePermission[]
+
+  @@unique([key])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @map("role_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id])
+  permissionId String     @map("permission_id") @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id                      String                   @id @default(uuid()) @db.Uuid
+  name                    String
+  email                   String
+  passwordHash            String                   @map("password_hash")
+  status                  ActiveStatus             @default(ACTIVE)
+  isPlatformAdmin         Boolean                  @default(false) @map("is_platform_admin")
+  mustChangePassword      Boolean                  @default(false) @map("must_change_password")
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userLocationMemberships UserLocationMembership[]
+  authSessions            AuthSession[]
+  userGeoAssignments      UserGeoAssignment[]
+  farmerAssignments       FarmerAssignment[]
+  fieldVisits             FieldVisit[]
+  trainingSessions        TrainingSession[]
+  syncRecords             SyncRecord[]
+
+  @@unique([email])
+  @@map("users")
+}
+
+model UserLocationMembership {
+  id         String       @id @default(uuid()) @db.Uuid
+  locationId String       @map("location_id") @db.Uuid
+  location   Location     @relation(fields: [locationId], references: [id])
+  userId     String       @map("user_id") @db.Uuid
+  user       User         @relation(fields: [userId], references: [id])
+  roleId     String       @map("role_id") @db.Uuid
+  role       Role         @relation(fields: [roleId], references: [id])
+  status     ActiveStatus @default(ACTIVE)
+  lockedAt   DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, locationId])
+  @@index([userId])
+  @@index([roleId])
+  @@index([locationId])
+  @@map("user_location_memberships")
+}
+
+model AuthSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id])
+  tokenHash String   @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([tokenHash])
+  @@index([userId])
+  @@map("authentication_sessions")
+}
+
+model State {
+  id         String       @id @default(uuid()) @db.Uuid
+  locationId String       @map("location_id") @db.Uuid
+  location   Location     @relation(fields: [locationId], references: [id])
+  name       String
+  code       String
+  status     ActiveStatus @default(ACTIVE)
+  lockedAt   DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  districts  District[]
+
+  @@unique([locationId, code])
+  @@index([locationId])
+  @@map("states")
+}
+
+model District {
+  id         String       @id @default(uuid()) @db.Uuid
+  locationId String       @map("location_id") @db.Uuid
+  location   Location     @relation(fields: [locationId], references: [id])
+  stateId    String       @map("state_id") @db.Uuid
+  state      State        @relation(fields: [stateId], references: [id])
+  name       String
+  code       String
+  status     ActiveStatus @default(ACTIVE)
+  lockedAt   DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  blocks     Block[]
+
+  @@unique([locationId, code])
+  @@index([stateId])
+  @@index([locationId])
+  @@map("districts")
+}
+
+model Block {
+  id         String       @id @default(uuid()) @db.Uuid
+  locationId String       @map("location_id") @db.Uuid
+  location   Location     @relation(fields: [locationId], references: [id])
+  districtId String       @map("district_id") @db.Uuid
+  district   District     @relation(fields: [districtId], references: [id])
+  name       String
+  code       String
+  status     ActiveStatus @default(ACTIVE)
+  lockedAt   DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  villages   Village[]
+
+  @@unique([locationId, code])
+  @@index([districtId])
+  @@index([locationId])
+  @@map("blocks")
+}
+
+model Village {
+  id                 String              @id @default(uuid()) @db.Uuid
+  locationId         String              @map("location_id") @db.Uuid
+  location           Location            @relation(fields: [locationId], references: [id])
+  blockId            String              @map("block_id") @db.Uuid
+  block              Block               @relation(fields: [blockId], references: [id])
+  name               String
+  code               String
+  status             ActiveStatus        @default(ACTIVE)
+  lockedAt           DateTime?           @map("locked_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userGeoAssignments UserGeoAssignment[]
+  farmers            Farmer[]
+  farms              Farm[]
+  trainingSessions   TrainingSession[]
+
+  @@unique([locationId, code])
+  @@index([blockId])
+  @@index([locationId])
+  @@map("villages")
+}
+
+model Zone {
+  id                 String              @id @default(uuid()) @db.Uuid
+  locationId         String              @map("location_id") @db.Uuid
+  location           Location            @relation(fields: [locationId], references: [id])
+  name               String
+  code               String
+  status             ActiveStatus        @default(ACTIVE)
+  lockedAt           DateTime?           @map("locked_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  growerGroups       GrowerGroup[]
+  userGeoAssignments UserGeoAssignment[]
+
+  @@unique([locationId, code])
+  @@index([locationId])
+  @@map("zones")
+}
+
+model GrowerGroup {
+  id                 String              @id @default(uuid()) @db.Uuid
+  locationId         String              @map("location_id") @db.Uuid
+  location           Location            @relation(fields: [locationId], references: [id])
+  zoneId             String              @map("zone_id") @db.Uuid
+  zone               Zone                @relation(fields: [zoneId], references: [id])
+  name               String
+  code               String
+  groupType          String              @map("group_type")
+  status             ActiveStatus        @default(ACTIVE)
+  lockedAt           DateTime?           @map("locked_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userGeoAssignments UserGeoAssignment[]
+  farmers            Farmer[]
+
+  @@unique([locationId, code])
+  @@index([zoneId])
+  @@index([locationId])
+  @@map("grower_groups")
+}
+
+model UserGeoAssignment {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  userId        String       @map("user_id") @db.Uuid
+  user          User         @relation(fields: [userId], references: [id])
+  zoneId        String?      @map("zone_id") @db.Uuid
+  zone          Zone?        @relation(fields: [zoneId], references: [id])
+  growerGroupId String?      @map("grower_group_id") @db.Uuid
+  growerGroup   GrowerGroup? @relation(fields: [growerGroupId], references: [id])
+  villageId     String?      @map("village_id") @db.Uuid
+  village       Village?     @relation(fields: [villageId], references: [id])
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([zoneId])
+  @@index([growerGroupId])
+  @@index([villageId])
+  @@index([locationId])
+  @@map("user_geo_assignments")
+}
+
+model FarmerAssignment {
+  id         String    @id @default(uuid()) @db.Uuid
+  locationId String    @map("location_id") @db.Uuid
+  location   Location  @relation(fields: [locationId], references: [id])
+  userId     String    @map("user_id") @db.Uuid
+  user       User      @relation(fields: [userId], references: [id])
+  farmerId   String    @map("farmer_id") @db.Uuid
+  farmer     Farmer    @relation(fields: [farmerId], references: [id])
+  assignedAt DateTime  @map("assigned_at") @db.Timestamptz(3)
+  lockedAt   DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, farmerId])
+  @@index([userId])
+  @@index([farmerId])
+  @@index([locationId])
+  @@map("farmer_assignments")
+}
+
+model Farmer {
+  id                   String                @id @default(uuid()) @db.Uuid
+  locationId           String                @map("location_id") @db.Uuid
+  location             Location              @relation(fields: [locationId], references: [id])
+  villageId            String                @map("village_id") @db.Uuid
+  village              Village               @relation(fields: [villageId], references: [id])
+  growerGroupId        String                @map("grower_group_id") @db.Uuid
+  growerGroup          GrowerGroup           @relation(fields: [growerGroupId], references: [id])
+  farmerCode           String                @map("farmer_code")
+  name                 String
+  contact              String?
+  idType               String?               @map("id_type")
+  idNumberEncrypted    String?               @map("id_number_encrypted") @db.Text
+  idNumberLast4        String?               @map("id_number_last4")
+  photoKey             String?               @map("photo_key")
+  consentAt            DateTime?             @map("consent_at") @db.Timestamptz(3)
+  isActive             Boolean               @default(true) @map("is_active")
+  status               RecordStatus          @default(DRAFT)
+  version              Int                   @default(1)
+  createdById          String                @map("created_by_id") @db.Uuid
+  updatedById          String?               @map("updated_by_id") @db.Uuid
+  submittedById        String?               @map("submitted_by_id") @db.Uuid
+  verifiedById         String?               @map("verified_by_id") @db.Uuid
+  approvedById         String?               @map("approved_by_id") @db.Uuid
+  submittedAt          DateTime?             @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt           DateTime?             @map("verified_at") @db.Timestamptz(3)
+  approvedAt           DateTime?             @map("approved_at") @db.Timestamptz(3)
+  lockedAt             DateTime?             @map("locked_at") @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  farmerAssignments    FarmerAssignment[]
+  households           Household[]
+  bankAccounts         BankAccount[]
+  farmOwnerships       FarmOwnership[]
+  fieldVisits          FieldVisit[]
+  trainingAttendances  TrainingAttendance[]
+  certificationRecords CertificationRecord[]
+  socialRecords        SocialRecord[]
+  economicRecords      EconomicRecord[]
+  complianceRecords    ComplianceRecord[]
+  attachments          Attachment[]
+
+  @@unique([locationId, farmerCode])
+  @@index([villageId])
+  @@index([growerGroupId])
+  @@index([locationId, status])
+  @@index([name])
+  @@map("farmers")
+}
+
+model Household {
+  id            String         @id @default(uuid()) @db.Uuid
+  locationId    String         @map("location_id") @db.Uuid
+  location      Location       @relation(fields: [locationId], references: [id])
+  farmerId      String         @map("farmer_id") @db.Uuid
+  farmer        Farmer         @relation(fields: [farmerId], references: [id])
+  memberCount   Int            @map("member_count")
+  details       String?        @db.Text
+  status        RecordStatus   @default(DRAFT)
+  version       Int            @default(1)
+  createdById   String         @map("created_by_id") @db.Uuid
+  updatedById   String?        @map("updated_by_id") @db.Uuid
+  submittedById String?        @map("submitted_by_id") @db.Uuid
+  verifiedById  String?        @map("verified_by_id") @db.Uuid
+  approvedById  String?        @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?      @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?      @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?      @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?      @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  socialRecords SocialRecord[]
+
+  @@index([farmerId])
+  @@index([locationId, status])
+  @@map("households")
+}
+
+model BankAccount {
+  id                     String       @id @default(uuid()) @db.Uuid
+  locationId             String       @map("location_id") @db.Uuid
+  location               Location     @relation(fields: [locationId], references: [id])
+  farmerId               String       @map("farmer_id") @db.Uuid
+  farmer                 Farmer       @relation(fields: [farmerId], references: [id])
+  accountHolder          String       @map("account_holder")
+  accountNumberEncrypted String       @map("account_number_encrypted") @db.Text
+  accountNumberLast4     String       @map("account_number_last4")
+  ifsc                   String
+  status                 RecordStatus @default(DRAFT)
+  version                Int          @default(1)
+  createdById            String       @map("created_by_id") @db.Uuid
+  updatedById            String?      @map("updated_by_id") @db.Uuid
+  submittedById          String?      @map("submitted_by_id") @db.Uuid
+  verifiedById           String?      @map("verified_by_id") @db.Uuid
+  approvedById           String?      @map("approved_by_id") @db.Uuid
+  submittedAt            DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt             DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt             DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt               DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([locationId, status])
+  @@map("bank_accounts")
+}
+
+model Farm {
+  id                   String                @id @default(uuid()) @db.Uuid
+  locationId           String                @map("location_id") @db.Uuid
+  location             Location              @relation(fields: [locationId], references: [id])
+  villageId            String                @map("village_id") @db.Uuid
+  village              Village               @relation(fields: [villageId], references: [id])
+  farmCode             String                @map("farm_code")
+  latitude             Decimal?              @db.Decimal(10, 7)
+  longitude            Decimal?              @db.Decimal(10, 7)
+  totalArea            Decimal               @map("total_area") @db.Decimal(14, 3)
+  status               RecordStatus          @default(DRAFT)
+  version              Int                   @default(1)
+  createdById          String                @map("created_by_id") @db.Uuid
+  updatedById          String?               @map("updated_by_id") @db.Uuid
+  submittedById        String?               @map("submitted_by_id") @db.Uuid
+  verifiedById         String?               @map("verified_by_id") @db.Uuid
+  approvedById         String?               @map("approved_by_id") @db.Uuid
+  submittedAt          DateTime?             @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt           DateTime?             @map("verified_at") @db.Timestamptz(3)
+  approvedAt           DateTime?             @map("approved_at") @db.Timestamptz(3)
+  lockedAt             DateTime?             @map("locked_at") @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  farmOwnerships       FarmOwnership[]
+  plots                Plot[]
+  environmentalRecords EnvironmentalRecord[]
+  economicRecords      EconomicRecord[]
+  complianceRecords    ComplianceRecord[]
+  attachments          Attachment[]
+
+  @@unique([locationId, farmCode])
+  @@index([villageId])
+  @@index([locationId, status])
+  @@map("farms")
+}
+
+model FarmOwnership {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  farmId        String       @map("farm_id") @db.Uuid
+  farm          Farm         @relation(fields: [farmId], references: [id])
+  farmerId      String       @map("farmer_id") @db.Uuid
+  farmer        Farmer       @relation(fields: [farmerId], references: [id])
+  ownershipType String       @map("ownership_type")
+  share         Decimal      @db.Decimal(14, 3)
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([farmId, farmerId])
+  @@index([farmId])
+  @@index([farmerId])
+  @@index([locationId, status])
+  @@map("farm_ownership")
+}
+
+model Plot {
+  id                   String                @id @default(uuid()) @db.Uuid
+  locationId           String                @map("location_id") @db.Uuid
+  location             Location              @relation(fields: [locationId], references: [id])
+  farmId               String                @map("farm_id") @db.Uuid
+  farm                 Farm                  @relation(fields: [farmId], references: [id])
+  plotCode             String                @map("plot_code")
+  area                 Decimal               @db.Decimal(14, 3)
+  organicArea          Decimal?              @map("organic_area") @db.Decimal(14, 3)
+  latitude             Decimal?              @db.Decimal(10, 7)
+  longitude            Decimal?              @db.Decimal(10, 7)
+  status               RecordStatus          @default(DRAFT)
+  version              Int                   @default(1)
+  createdById          String                @map("created_by_id") @db.Uuid
+  updatedById          String?               @map("updated_by_id") @db.Uuid
+  submittedById        String?               @map("submitted_by_id") @db.Uuid
+  verifiedById         String?               @map("verified_by_id") @db.Uuid
+  approvedById         String?               @map("approved_by_id") @db.Uuid
+  submittedAt          DateTime?             @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt           DateTime?             @map("verified_at") @db.Timestamptz(3)
+  approvedAt           DateTime?             @map("approved_at") @db.Timestamptz(3)
+  lockedAt             DateTime?             @map("locked_at") @db.Timestamptz(3)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  plotSeasons          PlotSeason[]
+  environmentalRecords EnvironmentalRecord[]
+
+  @@unique([locationId, plotCode])
+  @@index([farmId])
+  @@index([locationId, status])
+  @@map("plots")
+}
+
+model Crop {
+  id            String        @id @default(uuid()) @db.Uuid
+  locationId    String        @map("location_id") @db.Uuid
+  location      Location      @relation(fields: [locationId], references: [id])
+  name          String
+  cropCode      String        @map("crop_code")
+  status        ActiveStatus  @default(ACTIVE)
+  lockedAt      DateTime?     @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  seedVarieties SeedVariety[]
+  plotSeasons   PlotSeason[]
+
+  @@unique([locationId, cropCode])
+  @@index([locationId])
+  @@map("crops")
+}
+
+model SeedVariety {
+  id              String           @id @default(uuid()) @db.Uuid
+  locationId      String           @map("location_id") @db.Uuid
+  location        Location         @relation(fields: [locationId], references: [id])
+  cropId          String           @map("crop_id") @db.Uuid
+  crop            Crop             @relation(fields: [cropId], references: [id])
+  seedType        String           @map("seed_type")
+  varietyName     String           @map("variety_name")
+  status          ActiveStatus     @default(ACTIVE)
+  lockedAt        DateTime?        @map("locked_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  plotSeasonSeeds PlotSeasonSeed[]
+
+  @@unique([locationId, cropId, varietyName])
+  @@index([cropId])
+  @@index([locationId])
+  @@map("seed_varieties")
+}
+
+model CropSeason {
+  id           String       @id @default(uuid()) @db.Uuid
+  locationId   String       @map("location_id") @db.Uuid
+  location     Location     @relation(fields: [locationId], references: [id])
+  name         String
+  year         Int
+  startDate    DateTime     @map("start_date") @db.Date
+  endDate      DateTime     @map("end_date") @db.Date
+  approvedById String?      @map("approved_by_id") @db.Uuid
+  approvedAt   DateTime?    @map("approved_at") @db.Timestamptz(3)
+  closedAt     DateTime?    @map("closed_at") @db.Timestamptz(3)
+  status       ActiveStatus @default(ACTIVE)
+  lockedAt     DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  plotSeasons  PlotSeason[]
+
+  @@unique([locationId, name, year])
+  @@index([locationId])
+  @@map("crop_seasons")
+}
+
+model PlotSeason {
+  id                String             @id @default(uuid()) @db.Uuid
+  locationId        String             @map("location_id") @db.Uuid
+  location          Location           @relation(fields: [locationId], references: [id])
+  plotId            String             @map("plot_id") @db.Uuid
+  plot              Plot               @relation(fields: [plotId], references: [id])
+  cropId            String             @map("crop_id") @db.Uuid
+  crop              Crop               @relation(fields: [cropId], references: [id])
+  cropSeasonId      String             @map("crop_season_id") @db.Uuid
+  cropSeason        CropSeason         @relation(fields: [cropSeasonId], references: [id])
+  farmingMethod     String             @map("farming_method")
+  cropStage         String?            @map("crop_stage")
+  previousCrop      String?            @map("previous_crop")
+  soilNotes         String?            @map("soil_notes") @db.Text
+  pestNotes         String?            @map("pest_notes") @db.Text
+  status            RecordStatus       @default(DRAFT)
+  version           Int                @default(1)
+  createdById       String             @map("created_by_id") @db.Uuid
+  updatedById       String?            @map("updated_by_id") @db.Uuid
+  submittedById     String?            @map("submitted_by_id") @db.Uuid
+  verifiedById      String?            @map("verified_by_id") @db.Uuid
+  approvedById      String?            @map("approved_by_id") @db.Uuid
+  submittedAt       DateTime?          @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt        DateTime?          @map("verified_at") @db.Timestamptz(3)
+  approvedAt        DateTime?          @map("approved_at") @db.Timestamptz(3)
+  lockedAt          DateTime?          @map("locked_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  plotSeasonSeeds   PlotSeasonSeed[]
+  irrigationRecords IrrigationRecord[]
+  inputApplications InputApplication[]
+  cropEstimates     CropEstimate[]
+  productionRecords ProductionRecord[]
+
+  @@unique([plotId, cropId, cropSeasonId])
+  @@index([plotId])
+  @@index([cropId])
+  @@index([cropSeasonId])
+  @@index([locationId, status])
+  @@map("plot_seasons")
+}
+
+model PlotSeasonSeed {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  plotSeasonId  String       @map("plot_season_id") @db.Uuid
+  plotSeason    PlotSeason   @relation(fields: [plotSeasonId], references: [id])
+  seedVarietyId String       @map("seed_variety_id") @db.Uuid
+  seedVariety   SeedVariety  @relation(fields: [seedVarietyId], references: [id])
+  quantity      Decimal      @db.Decimal(14, 3)
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([plotSeasonId])
+  @@index([seedVarietyId])
+  @@index([locationId, status])
+  @@map("plot_season_seeds")
+}
+
+model IrrigationRecord {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  plotSeasonId  String       @map("plot_season_id") @db.Uuid
+  plotSeason    PlotSeason   @relation(fields: [plotSeasonId], references: [id])
+  source        String
+  method        String
+  waterUsed     Decimal?     @map("water_used") @db.Decimal(14, 3)
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([plotSeasonId])
+  @@index([locationId, status])
+  @@map("irrigation_records")
+}
+
+model AgriculturalInput {
+  id                String             @id @default(uuid()) @db.Uuid
+  locationId        String             @map("location_id") @db.Uuid
+  location          Location           @relation(fields: [locationId], references: [id])
+  name              String
+  category          String
+  unit              String
+  status            ActiveStatus       @default(ACTIVE)
+  lockedAt          DateTime?          @map("locked_at") @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inputApplications InputApplication[]
+
+  @@unique([locationId, name])
+  @@index([locationId])
+  @@map("agricultural_inputs")
+}
+
+model InputApplication {
+  id                  String            @id @default(uuid()) @db.Uuid
+  locationId          String            @map("location_id") @db.Uuid
+  location            Location          @relation(fields: [locationId], references: [id])
+  plotSeasonId        String            @map("plot_season_id") @db.Uuid
+  plotSeason          PlotSeason        @relation(fields: [plotSeasonId], references: [id])
+  agriculturalInputId String            @map("agricultural_input_id") @db.Uuid
+  agriculturalInput   AgriculturalInput @relation(fields: [agriculturalInputId], references: [id])
+  quantity            Decimal           @db.Decimal(14, 3)
+  appliedOn           DateTime          @map("applied_on") @db.Date
+  status              RecordStatus      @default(DRAFT)
+  version             Int               @default(1)
+  createdById         String            @map("created_by_id") @db.Uuid
+  updatedById         String?           @map("updated_by_id") @db.Uuid
+  submittedById       String?           @map("submitted_by_id") @db.Uuid
+  verifiedById        String?           @map("verified_by_id") @db.Uuid
+  approvedById        String?           @map("approved_by_id") @db.Uuid
+  submittedAt         DateTime?         @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt          DateTime?         @map("verified_at") @db.Timestamptz(3)
+  approvedAt          DateTime?         @map("approved_at") @db.Timestamptz(3)
+  lockedAt            DateTime?         @map("locked_at") @db.Timestamptz(3)
+  createdAt           DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([plotSeasonId])
+  @@index([agriculturalInputId])
+  @@index([locationId, status])
+  @@map("input_applications")
+}
+
+model CropEstimate {
+  id               String       @id @default(uuid()) @db.Uuid
+  locationId       String       @map("location_id") @db.Uuid
+  location         Location     @relation(fields: [locationId], references: [id])
+  plotSeasonId     String       @map("plot_season_id") @db.Uuid
+  plotSeason       PlotSeason   @relation(fields: [plotSeasonId], references: [id])
+  expectedQuantity Decimal      @map("expected_quantity") @db.Decimal(14, 3)
+  estimatedOn      DateTime     @map("estimated_on") @db.Date
+  status           RecordStatus @default(DRAFT)
+  version          Int          @default(1)
+  createdById      String       @map("created_by_id") @db.Uuid
+  updatedById      String?      @map("updated_by_id") @db.Uuid
+  submittedById    String?      @map("submitted_by_id") @db.Uuid
+  verifiedById     String?      @map("verified_by_id") @db.Uuid
+  approvedById     String?      @map("approved_by_id") @db.Uuid
+  submittedAt      DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt       DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt       DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt         DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([plotSeasonId])
+  @@index([locationId, status])
+  @@map("crop_estimates")
+}
+
+model ProductionRecord {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  plotSeasonId  String       @map("plot_season_id") @db.Uuid
+  plotSeason    PlotSeason   @relation(fields: [plotSeasonId], references: [id])
+  quantity      Decimal      @db.Decimal(14, 3)
+  unit          String
+  harvestDate   DateTime     @map("harvest_date") @db.Date
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([plotSeasonId])
+  @@index([locationId, status])
+  @@map("production_records")
+}
+
+model FieldVisit {
+  id               String       @id @default(uuid()) @db.Uuid
+  locationId       String       @map("location_id") @db.Uuid
+  location         Location     @relation(fields: [locationId], references: [id])
+  farmerId         String       @map("farmer_id") @db.Uuid
+  farmer           Farmer       @relation(fields: [farmerId], references: [id])
+  userId           String       @map("user_id") @db.Uuid
+  user             User         @relation(fields: [userId], references: [id])
+  visitType        String       @map("visit_type")
+  findings         String?      @db.Text
+  correctiveAction String?      @map("corrective_action") @db.Text
+  visitedOn        DateTime     @map("visited_on") @db.Date
+  status           RecordStatus @default(DRAFT)
+  version          Int          @default(1)
+  createdById      String       @map("created_by_id") @db.Uuid
+  updatedById      String?      @map("updated_by_id") @db.Uuid
+  submittedById    String?      @map("submitted_by_id") @db.Uuid
+  verifiedById     String?      @map("verified_by_id") @db.Uuid
+  approvedById     String?      @map("approved_by_id") @db.Uuid
+  submittedAt      DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt       DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt       DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt         DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([userId])
+  @@index([locationId, status])
+  @@map("field_visits")
+}
+
+model TrainingSession {
+  id                  String               @id @default(uuid()) @db.Uuid
+  locationId          String               @map("location_id") @db.Uuid
+  location            Location             @relation(fields: [locationId], references: [id])
+  userId              String               @map("user_id") @db.Uuid
+  user                User                 @relation(fields: [userId], references: [id])
+  villageId           String               @map("village_id") @db.Uuid
+  village             Village              @relation(fields: [villageId], references: [id])
+  topic               String
+  photoKey            String?              @map("photo_key")
+  heldOn              DateTime             @map("held_on") @db.Date
+  status              RecordStatus         @default(DRAFT)
+  version             Int                  @default(1)
+  createdById         String               @map("created_by_id") @db.Uuid
+  updatedById         String?              @map("updated_by_id") @db.Uuid
+  submittedById       String?              @map("submitted_by_id") @db.Uuid
+  verifiedById        String?              @map("verified_by_id") @db.Uuid
+  approvedById        String?              @map("approved_by_id") @db.Uuid
+  submittedAt         DateTime?            @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt          DateTime?            @map("verified_at") @db.Timestamptz(3)
+  approvedAt          DateTime?            @map("approved_at") @db.Timestamptz(3)
+  lockedAt            DateTime?            @map("locked_at") @db.Timestamptz(3)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  trainingAttendances TrainingAttendance[]
+
+  @@index([userId])
+  @@index([villageId])
+  @@index([locationId, status])
+  @@map("training_sessions")
+}
+
+model TrainingAttendance {
+  id                String          @id @default(uuid()) @db.Uuid
+  locationId        String          @map("location_id") @db.Uuid
+  location          Location        @relation(fields: [locationId], references: [id])
+  trainingSessionId String          @map("training_session_id") @db.Uuid
+  trainingSession   TrainingSession @relation(fields: [trainingSessionId], references: [id])
+  farmerId          String          @map("farmer_id") @db.Uuid
+  farmer            Farmer          @relation(fields: [farmerId], references: [id])
+  status            RecordStatus    @default(DRAFT)
+  version           Int             @default(1)
+  createdById       String          @map("created_by_id") @db.Uuid
+  updatedById       String?         @map("updated_by_id") @db.Uuid
+  submittedById     String?         @map("submitted_by_id") @db.Uuid
+  verifiedById      String?         @map("verified_by_id") @db.Uuid
+  approvedById      String?         @map("approved_by_id") @db.Uuid
+  submittedAt       DateTime?       @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt        DateTime?       @map("verified_at") @db.Timestamptz(3)
+  approvedAt        DateTime?       @map("approved_at") @db.Timestamptz(3)
+  lockedAt          DateTime?       @map("locked_at") @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([trainingSessionId, farmerId])
+  @@index([trainingSessionId])
+  @@index([farmerId])
+  @@index([locationId, status])
+  @@map("training_attendance")
+}
+
+model CertificationRecord {
+  id                  String       @id @default(uuid()) @db.Uuid
+  locationId          String       @map("location_id") @db.Uuid
+  location            Location     @relation(fields: [locationId], references: [id])
+  farmerId            String       @map("farmer_id") @db.Uuid
+  farmer              Farmer       @relation(fields: [farmerId], references: [id])
+  standard            String
+  certificationStatus String       @map("certification_status")
+  validUntil          DateTime?    @map("valid_until") @db.Date
+  status              RecordStatus @default(DRAFT)
+  version             Int          @default(1)
+  createdById         String       @map("created_by_id") @db.Uuid
+  updatedById         String?      @map("updated_by_id") @db.Uuid
+  submittedById       String?      @map("submitted_by_id") @db.Uuid
+  verifiedById        String?      @map("verified_by_id") @db.Uuid
+  approvedById        String?      @map("approved_by_id") @db.Uuid
+  submittedAt         DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt          DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt          DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt            DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([locationId, status])
+  @@map("certification_records")
+}
+
+model EnvironmentalRecord {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  farmId        String?      @map("farm_id") @db.Uuid
+  farm          Farm?        @relation(fields: [farmId], references: [id])
+  plotId        String?      @map("plot_id") @db.Uuid
+  plot          Plot?        @relation(fields: [plotId], references: [id])
+  recordType    String       @map("record_type")
+  observedAt    DateTime     @map("observed_at") @db.Timestamptz(3)
+  data          Json?
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmId])
+  @@index([plotId])
+  @@index([locationId, status])
+  @@map("environmental_records")
+}
+
+model SocialRecord {
+  id             String       @id @default(uuid()) @db.Uuid
+  locationId     String       @map("location_id") @db.Uuid
+  location       Location     @relation(fields: [locationId], references: [id])
+  farmerId       String?      @map("farmer_id") @db.Uuid
+  farmer         Farmer?      @relation(fields: [farmerId], references: [id])
+  householdId    String?      @map("household_id") @db.Uuid
+  household      Household?   @relation(fields: [householdId], references: [id])
+  assessmentType String       @map("assessment_type")
+  data           Json?
+  status         RecordStatus @default(DRAFT)
+  version        Int          @default(1)
+  createdById    String       @map("created_by_id") @db.Uuid
+  updatedById    String?      @map("updated_by_id") @db.Uuid
+  submittedById  String?      @map("submitted_by_id") @db.Uuid
+  verifiedById   String?      @map("verified_by_id") @db.Uuid
+  approvedById   String?      @map("approved_by_id") @db.Uuid
+  submittedAt    DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt     DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt     DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt       DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([householdId])
+  @@index([locationId, status])
+  @@map("social_records")
+}
+
+model EconomicRecord {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  farmerId      String?      @map("farmer_id") @db.Uuid
+  farmer        Farmer?      @relation(fields: [farmerId], references: [id])
+  farmId        String?      @map("farm_id") @db.Uuid
+  farm          Farm?        @relation(fields: [farmId], references: [id])
+  recordType    String       @map("record_type")
+  period        String
+  data          Json?
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([farmId])
+  @@index([locationId, status])
+  @@map("economic_records")
+}
+
+model ComplianceRecord {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  farmerId      String?      @map("farmer_id") @db.Uuid
+  farmer        Farmer?      @relation(fields: [farmerId], references: [id])
+  farmId        String?      @map("farm_id") @db.Uuid
+  farm          Farm?        @relation(fields: [farmId], references: [id])
+  recordType    String       @map("record_type")
+  period        String
+  data          Json?
+  status        RecordStatus @default(DRAFT)
+  version       Int          @default(1)
+  createdById   String       @map("created_by_id") @db.Uuid
+  updatedById   String?      @map("updated_by_id") @db.Uuid
+  submittedById String?      @map("submitted_by_id") @db.Uuid
+  verifiedById  String?      @map("verified_by_id") @db.Uuid
+  approvedById  String?      @map("approved_by_id") @db.Uuid
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  verifiedAt    DateTime?    @map("verified_at") @db.Timestamptz(3)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([farmId])
+  @@index([locationId, status])
+  @@map("compliance_records")
+}
+
+model Attachment {
+  id           String    @id @default(uuid()) @db.Uuid
+  locationId   String    @map("location_id") @db.Uuid
+  location     Location  @relation(fields: [locationId], references: [id])
+  farmerId     String?   @map("farmer_id") @db.Uuid
+  farmer       Farmer?   @relation(fields: [farmerId], references: [id])
+  farmId       String?   @map("farm_id") @db.Uuid
+  farm         Farm?     @relation(fields: [farmId], references: [id])
+  fileKey      String    @map("file_key")
+  fileName     String    @map("file_name")
+  fileType     String    @map("file_type")
+  sizeBytes    Int       @map("size_bytes")
+  uploadStatus String    @map("upload_status")
+  uploadedById String    @map("uploaded_by_id") @db.Uuid
+  lockedAt     DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([farmerId])
+  @@index([farmId])
+  @@index([locationId])
+  @@map("attachments")
+}
+
+model SubmissionReview {
+  id            String       @id @default(uuid()) @db.Uuid
+  locationId    String       @map("location_id") @db.Uuid
+  location      Location     @relation(fields: [locationId], references: [id])
+  recordType    String       @map("record_type")
+  recordId      String       @map("record_id") @db.Uuid
+  submittedById String       @map("submitted_by_id") @db.Uuid
+  reviewerId    String?      @map("reviewer_id") @db.Uuid
+  comment       String?      @db.Text
+  reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz(3)
+  lockedAt      DateTime?    @map("locked_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  status        ReviewStatus @default(PENDING)
+
+  @@index([locationId])
+  @@index([recordType, recordId])
+  @@map("submission_reviews")
+}
+
+model RecordStatusHistory {
+  id          String    @id @default(uuid()) @db.Uuid
+  locationId  String    @map("location_id") @db.Uuid
+  location    Location  @relation(fields: [locationId], references: [id])
+  recordType  String    @map("record_type")
+  recordId    String    @map("record_id") @db.Uuid
+  fromStatus  String?   @map("from_status")
+  toStatus    String    @map("to_status")
+  changedById String    @map("changed_by_id") @db.Uuid
+  reason      String?   @db.Text
+  lockedAt    DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([locationId])
+  @@index([recordType, recordId])
+  @@map("record_status_history")
+}
+
+model AuditLog {
+  id         String    @id @default(uuid()) @db.Uuid
+  locationId String?   @map("location_id") @db.Uuid
+  location   Location? @relation(fields: [locationId], references: [id])
+  userId     String?   @map("user_id") @db.Uuid
+  entity     String
+  recordId   String?   @map("record_id") @db.Uuid
+  action     String
+  oldValue   Json?     @map("old_value")
+  newValue   Json?     @map("new_value")
+  reason     String?   @db.Text
+  lockedAt   DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([locationId])
+  @@index([locationId, createdAt])
+  @@index([entity, recordId])
+  @@map("audit_logs")
+}
+
+model SyncRecord {
+  id             String    @id @default(uuid()) @db.Uuid
+  locationId     String    @map("location_id") @db.Uuid
+  location       Location  @relation(fields: [locationId], references: [id])
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id])
+  clientId       String    @map("client_id") @db.Uuid
+  idempotencyKey String    @map("idempotency_key")
+  resource       String
+  recordId       String?   @map("record_id") @db.Uuid
+  status         String
+  error          String?   @db.Text
+  syncedAt       DateTime? @map("synced_at") @db.Timestamptz(3)
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([locationId, userId, idempotencyKey])
+  @@index([userId])
+  @@index([locationId])
+  @@map("sync_records")
+}

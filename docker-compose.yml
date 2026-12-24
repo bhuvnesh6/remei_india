@@ -1,0 +1,26 @@
+# Application only. PostgreSQL is the existing remei-db container and is not managed here.
+name: remei-platform
+services:
+  remei-app:
+    image: remei-app:${APP_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: remei-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    expose:
+      - "3000"
+    networks:
+      - remei-network
+    volumes:
+      - remei_uploads:/app/uploads
+
+networks:
+  remei-network:
+    external: true
+
+volumes:
+  remei_uploads:
+    name: remei_uploads

@@ -1,0 +1,16 @@
+import type { Resource } from './types.js'
+import { resources as r1 } from '../geography/resources.js'
+import { resources as r2 } from '../grower-groups/resources.js'
+import { resources as r3 } from '../farmers/resources.js'
+import { resources as r4 } from '../households/resources.js'
+import { resources as r5 } from '../bank-accounts/resources.js'
+import { resources as r6 } from '../farms/resources.js'
+import { resources as r7 } from '../plots/resources.js'
+import { resources as r8 } from '../crops/resources.js'
+import { resources as r9 } from '../cultivation/resources.js'
+import { resources as r10 } from '../field-visits/resources.js'
+import { resources as r11 } from '../training/resources.js'
+import { resources as r12 } from '../certification/resources.js'
+import { resources as r13 } from '../compliance/resources.js'
+export const RESOURCES: Resource[] = [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13]
+export const byKey = new Map(RESOURCES.map((r) => [r.key, r]))

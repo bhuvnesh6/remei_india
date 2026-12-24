@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@theme { --color-ink: #16233b; --color-brand: #2f6b4f; --color-brand-dark: #24543e; --color-surface: #f6f7f9; --color-line: #e4e7ec; }
+body { background: var(--color-surface); color: var(--color-ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.field { width: 100%; border: 1px solid var(--color-line); border-radius: 0.375rem; background: #fff; padding: 0.45rem 0.65rem; font-size: 0.875rem; }
+.field:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
